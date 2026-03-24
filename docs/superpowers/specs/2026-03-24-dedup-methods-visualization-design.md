@@ -38,7 +38,11 @@
 - **参数**:
   - `enabled`: boolean - 是否启用
   - `similarity_threshold`: number (0.5-1.0, 默认 0.95) - 相似度阈值
-  - `model`: enum ["clip_vit_b_32", "clip_vit_b_16", "clip_vit_l_14"] - 模型选择
+  - `model`: enum ["clip_vit_b_32", "clip_vit_b_16", "clip_vit_l_14"] - **用户可选择**，默认 clip_vit_b_32
+- **支持模型**:
+  - `clip_vit_b_32` - 轻量快速，适合大规模数据
+  - `clip_vit_b_16` - 平衡性能
+  - `clip_vit_l_14` - 高精度，适合高质量要求
 
 ## 4. UI 设计
 
@@ -126,8 +130,8 @@ interface DedupMethod {
 
 interface DedupConfig {
   methods: DedupMethod[];
-  // 组合策略：'any' | 'all'
-  combination_strategy: 'any' | 'all';
+  // 组合策略：固定为 'all'（交集）- 所有方法都检测到才标记为重复
+  combination_strategy: 'all';
 }
 
 interface Phase2DedupConfig extends DedupConfig {
@@ -181,7 +185,7 @@ interface MergeDedupConfig extends DedupConfig {
 
 ```python
 class Deduplicator:
-    """统一去重接口"""
+    """统一去重接口，使用交集策略"""
 
     def __init__(self, config: DedupConfig):
         self.methods = []
@@ -190,15 +194,26 @@ class Deduplicator:
                 self.methods.append(self._create_method(method_cfg))
 
     def deduplicate(self, images: List[Image]) -> List[str]:
-        """返回需要移除的图片路径列表"""
-        to_remove = set()
+        """返回需要移除的图片路径列表
+        使用交集策略：只有当 ALL 启用的方法都认为某图片是重复时，才移除
+        """
+        if not self.methods:
+            return []
 
+        # 每个方法返回自己的重复集合
+        method_results: List[Set[str]] = []
         for method in self.methods:
             removed = method.find_duplicates(images)
-            to_remove.update(removed)
+            method_results.append(set(removed))
 
-        # 如果是 all 策略，需要所有方法都标记才移除
-        # 如果是 any 策略，任一方法标记即移除
+        # 取交集：只有在所有方法中都出现的才算重复
+        if not method_results:
+            return []
+
+        to_remove = method_results[0]
+        for result_set in method_results[1:]:
+            to_remove = to_remove.intersection(result_set)
+
         return list(to_remove)
 ```
 
@@ -259,8 +274,17 @@ getPoolDedupConfig(poolName: string): Promise<DedupConfig>
 5. **Phase 5**: 前端 - Phase2FilterConfig 页面
 6. **Phase 6**: 集成测试 + 调优
 
-## 9. 待确认
+## 9. 已确认决策
 
-- [ ] Clip 去重的模型选择是否需要暴露给用户？
-- [ ] 组合策略（any/all）是否需要？
-- [ ] 是否需要预览功能？（先跑一小批数据预览效果）
+- [x] Clip 去重的模型选择 - **用户可选择** (ViT-B/32, ViT-B/16, ViT-L/14)
+- [x] 组合策略 - **交集 (all)** - 所有方法都检测到才移除
+- [x] 预览功能 - **不需要** - 直接应用，后续可修改
+
+## 10. 实现顺序
+
+1. **Phase 1**: 后端 - 实现 AHash/DHash 去重方法
+2. **Phase 2**: 后端 - 统一去重接口 Deduplicator（交集策略）
+3. **Phase 3**: 前端 - DedupMethodCard 组件
+4. **Phase 4**: 前端 - DedupConfigPanel + MergeModal 扩展
+5. **Phase 5**: 前端 - Phase2FilterConfig 页面
+6. **Phase 6**: 集成测试
