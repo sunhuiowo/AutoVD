@@ -13,7 +13,7 @@ interface DedupMethodCardProps {
 }
 
 export function DedupMethodCard({
-  id,
+  id: _id,
   name,
   description,
   enabled,
