@@ -2,7 +2,7 @@ import { useState, memo, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type PoolImage, type Pool, type MergeResult, type MergedDataset } from '../api/client';
 import { Button } from '../components/ui/Button';
-import { ArrowLeft, ZoomIn, Eye, X, ChevronLeft, ChevronRight, GitMerge, Check, Loader2, Download, Trash2, FolderOpen } from 'lucide-react';
+import { ArrowLeft, ZoomIn, Eye, X, ChevronLeft, ChevronRight, GitMerge, Check, Loader2, Download, Trash2, FolderOpen, SlidersHorizontal } from 'lucide-react';
 import { DedupConfigPanel } from '../components/dedup';
 import type { DedupConfig } from '../components/dedup';
 
@@ -17,6 +17,7 @@ export function PoolViewer({ poolName, onClose }: PoolViewerProps) {
   const [page, setPage] = useState(0);
   const [activeTab, setActiveTab] = useState<TabType>('source');
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [showFilterConfig, setShowFilterConfig] = useState(false);
   const pageSize = 12;
   const queryClient = useQueryClient();
 
@@ -71,6 +72,14 @@ export function PoolViewer({ poolName, onClose }: PoolViewerProps) {
             onClick={() => setShowMergeModal(true)}
           >
             合并数据集
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<SlidersHorizontal className="w-4 h-4" />}
+            onClick={() => setShowFilterConfig(true)}
+          >
+            过滤配置
           </Button>
           <Button variant="ghost" size="sm" onClick={onClose}>
             <X className="w-5 h-5" />
@@ -163,6 +172,81 @@ export function PoolViewer({ poolName, onClose }: PoolViewerProps) {
           }}
         />
       )}
+
+      {/* Filter Config Modal */}
+      {showFilterConfig && (
+        <FilterConfigModal
+          onClose={() => setShowFilterConfig(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+interface FilterConfigModalProps {
+  onClose: () => void;
+}
+
+function FilterConfigModal({ onClose }: FilterConfigModalProps) {
+  const [dedupConfig, setDedupConfig] = useState<DedupConfig>({
+    methods: [
+      { id: 'phash', enabled: true, params: { hamming_threshold: 10 } },
+      { id: 'ahash', enabled: false, params: { threshold: 10 } },
+      { id: 'dhash', enabled: false, params: { threshold: 10 } },
+      { id: 'clip', enabled: false, params: { similarity_threshold: 0.95, model: 'clip_vit_b_32' } },
+    ],
+  });
+
+  const handleApply = () => {
+    // TODO: Call API to save filter config
+    console.log('Applying filter config:', dedupConfig);
+    alert('过滤配置已保存（暂未实现后端 API）');
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+      <div className="glass-elevated rounded-2xl w-full max-w-lg max-h-[80vh] overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+            <SlidersHorizontal className="w-5 h-5 text-accent" />
+            过滤配置
+          </h3>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <X className="w-5 h-5" />
+          </Button>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-auto p-6 space-y-6">
+          <div>
+            <p className="text-sm text-slate-400 mb-4">
+              配置 Phase 2 过滤阶段使用的去重方法。这些设置将在运行过滤时生效。
+            </p>
+          </div>
+
+          {/* Dedup Config Panel */}
+          <DedupConfigPanel
+            config={dedupConfig}
+            onChange={setDedupConfig}
+          />
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/10">
+          <Button variant="secondary" onClick={onClose}>
+            取消
+          </Button>
+          <Button
+            variant="primary"
+            leftIcon={<Check className="w-4 h-4" />}
+            onClick={handleApply}
+          >
+            应用到过滤
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
