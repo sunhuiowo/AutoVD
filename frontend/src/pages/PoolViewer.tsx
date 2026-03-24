@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type PoolImage, type Pool, type MergeResult, type MergedDataset } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { ArrowLeft, ZoomIn, Eye, X, ChevronLeft, ChevronRight, GitMerge, Check, Loader2, Download, Trash2, FolderOpen } from 'lucide-react';
-import { DedupConfigPanel, type DedupConfig } from '../components/dedup';
+import { DedupConfigPanel } from '../components/dedup';
+import type { DedupConfig } from '../components/dedup';
 
 type TabType = 'source' | 'merged';
 
@@ -16,7 +17,7 @@ export function PoolViewer({ poolName, onClose }: PoolViewerProps) {
   const [page, setPage] = useState(0);
   const [activeTab, setActiveTab] = useState<TabType>('source');
   const [showMergeModal, setShowMergeModal] = useState(false);
-    const pageSize = 12;
+const pageSize = 12;
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -162,8 +163,8 @@ export function PoolViewer({ poolName, onClose }: PoolViewerProps) {
           }}
         />
       )}
-
-        );
+    </div>
+  );
 }
 
 interface MergeModalProps {
