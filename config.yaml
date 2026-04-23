@@ -1,0 +1,63 @@
+# 私有图像数据整合池 - 全局配置
+# PRD-DATAPOOL-v1.2
+
+# 数据根目录
+data_root: "./data_pool"
+
+# 并发配置
+concurrency:
+  worker_multiplier: 2        # CPU核数 × 2
+  max_workers: 32             # 最大并发进程数
+  batch_size: 1000            # 批量处理大小
+  async_io: true              # 启用异步IO
+
+# 格式转换配置
+ingest:
+  supported_formats:
+    - coco
+    - voc
+    - yolo
+    - labelme
+  backup_originals: true      # 保留原始标注备份
+  checkpoint_interval: 500    # 断点续传检查点间隔（张）
+
+# 质量过滤配置
+filter:
+  min_width: 320              # 最小宽度（px）
+  min_height: 320             # 最小高度（px）
+  blur_threshold: 100         # Laplacian方差阈值
+  brightness_min: 30          # 最小亮度均值
+  brightness_max: 220         # 最大亮度均值
+  mark_only: false            # 仅标记模式（不删除）
+
+# 重复检测配置
+dedup:
+  phash_hamming_threshold: 10  # pHash汉明距离阈值
+  clip_cosine_threshold: 0.95  # CLIP余弦相似度阈值
+  use_clip: false               # 是否启用CLIP（需GPU）
+  faiss_batch_size: 10000       # FAISS批处理大小
+
+# 数据集拆分配置
+split:
+  train_ratio: 0.7
+  val_ratio: 0.2
+  test_ratio: 0.1
+  stratified: true             # 分层采样
+  random_seed: 42
+
+# 输出配置
+output:
+  yolo_version: "v8"          # 目标YOLO版本
+  generate_report: true       # 生成分布报告
+  benchmark_symlink: true     # benchmark使用软链接
+
+# 日志配置
+logging:
+  level: "INFO"
+  format: "json"              # 结构化JSON日志
+  per_pool: true              # 各池独立日志
+
+# 监控（可选）
+monitoring:
+  prometheus: false
+  metrics_port: 9090

@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: datapool-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - datapool-data:/app/data
+      - ./datasets:/app/datasets
+    environment:
+      - DATA_ROOT=/app/data
+      - DATASETS_ROOT=/app/datasets
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: datapool-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  datapool-data:

@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any, Dict, List
 from datetime import datetime
 
+import yaml
+
 from pipeline.utils.fileio import ensure_dir, list_images
 from pipeline.filter.quality_filter import detect_duplicates_phash_naive
 
@@ -21,10 +23,43 @@ class PoolDatasetMerger:
         # Resolve data_root relative to PROJECT_ROOT
         data_root = PROJECT_ROOT / config["data_root"]
         self.pool_path = data_root / f"pool_{pool_name}"
-        self.datasets_dir = self.pool_path / "datasets"
+        self.filtered_dir = self.pool_path / "filtered"
         self.merged_dir = self.pool_path / "merged"
         self.logger = logger
         self.config = config
+
+        # Load pool metadata to get class names
+        self.pool_meta_file = data_root / "pools_metadata.json"
+        self._classes = self._load_pool_classes()
+
+    def _load_pool_classes(self) -> List[str]:
+        """Load class names from pool metadata"""
+        if self.pool_meta_file.exists():
+            with open(self.pool_meta_file, encoding="utf-8") as f:
+                metadata = json.load(f)
+                pool_meta = metadata.get(self.pool_name, {})
+                return pool_meta.get("classes", [])
+        return []
+
+    def _write_data_yaml(self, output_dir: Path, dataset_names: List[str], splits: dict):
+        """Write data.yaml for YOLO training"""
+        if not self._classes:
+            self._log("警告: 无法获取类别信息，跳过生成 data.yaml")
+            return
+
+        data = {
+            "path": str(output_dir.resolve()),
+            "train": str((output_dir / "images" / "train").resolve()),
+            "val": str((output_dir / "images" / "val").resolve()),
+            "test": str((output_dir / "images" / "test").resolve()),
+            "nc": len(self._classes),
+            "names": {i: name for i, name in enumerate(self._classes)},
+        }
+
+        yaml_path = output_dir / "data.yaml"
+        with open(yaml_path, "w", encoding="utf-8") as f:
+            yaml.dump(data, f, allow_unicode=True, default_flow_style=False)
+        self._log(f"已生成 data.yaml ({len(self._classes)} 个类别)")
 
     def _log(self, msg: str):
         if self.logger:
@@ -50,7 +85,7 @@ class PoolDatasetMerger:
 
         # 检查数据集是否存在
         for ds_name in dataset_names:
-            ds_path = self.datasets_dir / ds_name
+            ds_path = self.filtered_dir / ds_name
             if not ds_path.exists():
                 raise FileNotFoundError(f"数据集不存在: {ds_name}")
             if not (ds_path / "images").exists() or not (ds_path / "labels").exists():
@@ -72,7 +107,7 @@ class PoolDatasetMerger:
         self._log(f"收集数据集: {dataset_names}")
         all_samples = []
         for ds_name in dataset_names:
-            ds_path = self.datasets_dir / ds_name
+            ds_path = self.filtered_dir / ds_name
             images_dir = ds_path / "images"
             labels_dir = ds_path / "labels"
 
@@ -170,6 +205,9 @@ class PoolDatasetMerger:
 
         with open(output_dir / "merged_info.json", "w", encoding="utf-8") as f:
             json.dump(merged_info, f, indent=2, ensure_ascii=False)
+
+        # Step 6: 写入 data.yaml (YOLO标准配置)
+        self._write_data_yaml(output_dir, dataset_names, splits)
 
         self._log(f"合并完成: {final_merged_name}")
 

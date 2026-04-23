@@ -5,7 +5,7 @@ export interface Dataset {
   raw_path: string;
   detected_classes: string[];
   pool_name: string;
-  status: 'raw' | 'processing' | 'filtered' | 'final';
+  status: 'raw' | 'processing' | 'unified' | 'filtered' | 'final';
   image_count: number;
   class_count: number;
   created_at: string;
